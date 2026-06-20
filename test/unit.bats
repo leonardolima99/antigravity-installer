@@ -59,3 +59,21 @@ teardown() { rm -rf "$TESTROOT"; }
   [[ "$output" == *"Name=Antigravity IDE"* ]]
   [[ "$output" != *"/bin/antigravity-ide/bin/"* ]]
 }
+
+@test "run_wizard grava config com defaults ao receber Enter" {
+  export HOME="$TESTROOT/home"; mkdir -p "$HOME"
+  CONFIG_DIR="$HOME/.config/antigravity-installer"
+  CONFIG_FILE="$CONFIG_DIR/config"
+  run bash -c "printf '\n\n\n\n\n\n' | { source '$SCRIPT_DIR/install.sh'; run_wizard; }"
+  [ "$status" -eq 0 ]
+  [ -f "$CONFIG_FILE" ]
+  grep -q "INSTALL_DIR=$HOME/.local/share/antigravity-ide" "$CONFIG_FILE"
+  grep -q "TARBALL_PATTERN=Antigravity-ide-{version}.tar.gz" "$CONFIG_FILE"
+}
+
+@test "--help imprime uso e sai 0" {
+  run bash "$SCRIPT_DIR/install.sh" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--latest"* ]]
+  [[ "$output" == *"--reconfigure"* ]]
+}

@@ -221,9 +221,68 @@ do_install() {
   log "Sandbox:   $( [ "$(stat -c '%a' "$INSTALL_DIR/chrome-sandbox" 2>/dev/null)" = 4755 ] && echo OK || echo 'PENDENTE (veja avisos)')"
 }
 
+usage() {
+  cat <<USAGE
+antigravity-installer — instalador do Antigravity IDE
+
+Uso:
+  antigravity-installer [versão]     instala a versão (ex.: 2.1.4)
+  antigravity-installer --latest     instala a maior versão disponível
+  antigravity-installer --list       lista versões disponíveis em RELEASES_DIR
+  antigravity-installer --reconfigure  roda o wizard de config
+  antigravity-installer --help       esta ajuda
+  antigravity-installer               (sem args) menu de seleção de versão
+
+Config: $CONFIG_FILE
+Obs.: o passo final usa sudo apenas no chrome-sandbox (SUID exigido pelo Chromium).
+USAGE
+}
+
+run_wizard() {
+  mkdir -p "$CONFIG_DIR"
+  log "Wizard de configuração (Enter aceita o default):"
+  local key val cur ans
+  : > "$CONFIG_FILE.tmp"
+  while IFS='=' read -r key val; do
+    [ -n "$key" ] || continue
+    cur="${!key:-$val}"
+    read -r -p "  $key [$cur]: " ans || ans=""
+    [ -n "$ans" ] || ans="$cur"
+    printf '%s=%s\n' "$key" "$ans" >> "$CONFIG_FILE.tmp"
+  done < <(default_config)
+  mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+  log "Config salvo em $CONFIG_FILE"
+}
+
+choose_version_menu() {
+  local versions=() v i
+  mapfile -t versions < <(list_versions)
+  [ "${#versions[@]}" -gt 0 ] || die "nenhuma versão em $RELEASES_DIR (padrão: $TARBALL_PATTERN)"
+  log "Versões disponíveis:" >&2
+  for i in "${!versions[@]}"; do printf '  %d) %s\n' "$((i+1))" "${versions[$i]}" >&2; done
+  local sel; read -r -p "Escolha [1-${#versions[@]}]: " sel
+  [[ "$sel" =~ ^[0-9]+$ ]] && [ "$sel" -ge 1 ] && [ "$sel" -le "${#versions[@]}" ] || die "seleção inválida"
+  printf '%s\n' "${versions[$((sel-1))]}"
+}
+
 main() {
+  local arg="${1:-}"
+  case "$arg" in
+    --help|-h) usage; exit 0 ;;
+    --reconfigure) load_config; run_wizard; exit 0 ;;
+  esac
+  # carrega config; roda wizard se for a 1ª vez
+  if [ ! -f "$CONFIG_FILE" ]; then
+    load_config; run_wizard
+  fi
   load_config
-  do_install "$1"
+  case "$arg" in
+    --list) list_versions; exit 0 ;;
+    --latest) do_install "$(latest_version || die 'nenhuma versão disponível')" ;;
+    "") do_install "$(choose_version_menu)" ;;
+    -*) die "flag desconhecida: $arg (use --help)" ;;
+    *) do_install "$arg" ;;
+  esac
 }
 
 # Só executa quando rodado diretamente (permite source pelo bats).

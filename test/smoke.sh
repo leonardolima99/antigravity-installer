@@ -32,7 +32,7 @@ rm -rf "$REL/stage"
 
 # Config pré-criado (pula o wizard).
 mkdir -p "$HOME/.config/antigravity-installer"
-# Sem CONFIG_FILE: load_config aplica os defaults em memória — suficiente para o smoke.
+bash -c "source '$SCRIPT_DIR/install.sh'; load_config; default_config > '$HOME/.config/antigravity-installer/config'"
 bash "$SCRIPT_DIR/install.sh" 9.9.9
 
 # Asserções.
