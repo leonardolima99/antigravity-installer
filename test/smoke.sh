@@ -46,3 +46,10 @@ grep -q "Exec=$HOME/.local/bin/antigravity-ide %F" "$HOME/.local/share/applicati
 perm="$(stat -c '%a' "$HOME/.local/share/antigravity-ide/chrome-sandbox")"
 [ "$perm" = "4755" ] || { echo "FAIL: sandbox perm=$perm (esperado 4755)"; exit 1; }
 echo "SMOKE OK"
+
+# --- bootstrap via RAW_BASE local ---
+export RAW_BASE="file://$SCRIPT_DIR/"
+bash "$SCRIPT_DIR/bootstrap.sh"
+test -x "$HOME/.local/bin/antigravity-installer" || { echo "FAIL: comando global ausente"; exit 1; }
+test -f "$HOME/.local/share/antigravity-installer/antigravity-ide.png" || { echo "FAIL: ícone global ausente"; exit 1; }
+echo "BOOTSTRAP OK"
