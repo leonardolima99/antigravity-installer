@@ -90,8 +90,139 @@ Icon=$icon
 DESKTOP
 }
 
+# --- funções de logging ---
+log()  { printf '%s\n' "$*"; }
+warn() { printf 'AVISO: %s\n' "$*" >&2; }
+die()  { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
+
+# Carrega CONFIG_FILE (ou defaults) exportando as variáveis.
+load_config() {
+  if [ -f "$CONFIG_FILE" ]; then
+    # shellcheck disable=SC1090
+    source "$CONFIG_FILE"
+  fi
+  # aplica defaults para chaves ausentes
+  local key val
+  while IFS='=' read -r key val; do
+    [ -n "$key" ] || continue
+    [ -n "${!key:-}" ] || printf -v "$key" '%s' "$val"
+  done < <(default_config)
+}
+
+ensure_path_warn() {
+  case ":$PATH:" in
+    *":$(dirname "$BIN_LINK"):"*) : ;;
+    *) warn "$(dirname "$BIN_LINK") não está no PATH. Adicione: export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+  esac
+}
+
+make_symlink() {
+  mkdir -p "$(dirname "$BIN_LINK")"
+  ln -sfn "$INSTALL_DIR/antigravity" "$BIN_LINK"
+  log "Symlink: $BIN_LINK -> $INSTALL_DIR/antigravity"
+}
+
+install_icon() {
+  local src dst
+  # resolve o asset nos dois modos (repo clonado ou instalado globalmente)
+  if [ -f "$(dirname "$0")/assets/antigravity-ide.png" ]; then
+    src="$(dirname "$0")/assets/antigravity-ide.png"
+  else
+    src="$HOME/.local/share/antigravity-installer/antigravity-ide.png"
+  fi
+  [ -f "$src" ] || { warn "ícone não encontrado em $src; pulando"; return 0; }
+  dst="$HOME/.local/share/icons/hicolor/512x512/apps/antigravity-ide.png"
+  mkdir -p "$(dirname "$dst")"
+  cp "$src" "$dst"
+  log "Ícone: $dst"
+}
+
+install_desktop() {
+  local exec_path="$1" content
+  content="$(render_desktop "$exec_path" "antigravity-ide")"
+  if [ "${DESKTOP_IN_MENU:-true}" = "true" ]; then
+    local menu="$HOME/.local/share/applications"
+    mkdir -p "$menu"
+    printf '%s\n' "$content" > "$menu/antigravity-ide.desktop"
+    chmod +x "$menu/antigravity-ide.desktop"
+    rm -f "$menu/antigravity.desktop"   # remove concorrente antigo
+    log ".desktop no menu: $menu/antigravity-ide.desktop"
+  fi
+  if [ "${DESKTOP_ON_DESKTOP:-true}" = "true" ]; then
+    local desk
+    desk="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
+    [ -d "$desk" ] || desk="$HOME/Área de trabalho"
+    [ -d "$desk" ] || desk="$HOME/Desktop"
+    if [ -d "$desk" ]; then
+      printf '%s\n' "$content" > "$desk/antigravity-ide.desktop"
+      chmod +x "$desk/antigravity-ide.desktop"
+      gio set "$desk/antigravity-ide.desktop" metadata::trusted true 2>/dev/null || true
+      log ".desktop na Área de trabalho: $desk/antigravity-ide.desktop"
+    fi
+  fi
+}
+
+apply_sandbox() {
+  local dir="$1" sb="$1/chrome-sandbox"
+  [ -f "$sb" ] || { warn "chrome-sandbox não encontrado em $dir; pulando SUID"; return 0; }
+  log ""
+  log ">> O próximo passo precisa de sudo (senha)."
+  log "   Vou tornar o chrome-sandbox SUID root — exigência do Chromium para o"
+  log "   sandbox de segurança funcionar. Comandos:"
+  log "     sudo chown root:root $sb"
+  log "     sudo chmod 4755     $sb"
+  if sudo chown root:root "$sb" && sudo chmod 4755 "$sb"; then
+    log "chrome-sandbox configurado (SUID root)."
+  else
+    warn "sudo recusado/cancelado. O app NÃO abrirá até rodar manualmente:"
+    warn "  sudo chown root:root $sb && sudo chmod 4755 $sb"
+  fi
+}
+
+update_caches() {
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  gtk-update-icon-cache -q -t -f "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+}
+
+do_install() {
+  local version="$1" tarball root
+  local tmp
+  tmp="$(mktemp -d)"
+  tarball="$(tarball_for_version "$version")"
+  [ -f "$tarball" ] || { rm -rf "$tmp"; die "tarball não encontrado: $tarball"$'\n'"Versões disponíveis:"$'\n'"$(list_versions || echo '  (nenhuma)')"; }
+  log "Extraindo $tarball ..."
+  if ! tar -C "$tmp" -xzf "$tarball"; then
+    rm -rf "$tmp"
+    die "falha ao extrair (tar corrompido?). INSTALL_DIR intocado."
+  fi
+  root="$(detect_extracted_root "$tmp")"
+  if [ ! -f "$root/antigravity" ]; then
+    rm -rf "$tmp"
+    die "binário 'antigravity' não encontrado na raiz extraída ($root)."
+  fi
+  # só agora substitui o INSTALL_DIR
+  rm -rf "$INSTALL_DIR"
+  mkdir -p "$(dirname "$INSTALL_DIR")"
+  mv "$root" "$INSTALL_DIR"
+  rm -rf "$tmp"
+  log "Instalado em $INSTALL_DIR"
+  make_symlink
+  ensure_path_warn
+  install_icon
+  install_desktop "$BIN_LINK"
+  apply_sandbox "$INSTALL_DIR"
+  update_caches
+  log ""
+  log "=== Concluído ==="
+  log "Versão:    $version"
+  log "App:       $INSTALL_DIR/antigravity"
+  log "Comando:   $BIN_LINK"
+  log "Sandbox:   $( [ "$(stat -c '%a' "$INSTALL_DIR/chrome-sandbox" 2>/dev/null)" = 4755 ] && echo OK || echo 'PENDENTE (veja avisos)')"
+}
+
 main() {
-  : # implementado nas Tasks 2 e 3
+  load_config
+  do_install "$1"
 }
 
 # Só executa quando rodado diretamente (permite source pelo bats).
