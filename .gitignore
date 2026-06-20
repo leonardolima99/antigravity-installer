@@ -4,3 +4,6 @@
 # Temporários
 *.tmp
 *.bak
+
+# Scratch do subagent-driven-development
+.superpowers/
