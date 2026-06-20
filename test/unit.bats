@@ -62,13 +62,48 @@ teardown() { rm -rf "$TESTROOT"; }
 
 @test "run_wizard grava config com defaults ao receber Enter" {
   export HOME="$TESTROOT/home"; mkdir -p "$HOME"
-  CONFIG_DIR="$HOME/.config/antigravity-installer"
-  CONFIG_FILE="$CONFIG_DIR/config"
-  run bash -c "printf '\n\n\n\n\n\n' | { source '$SCRIPT_DIR/install.sh'; run_wizard; }"
+  local cfg_dir="$HOME/.config/antigravity-installer"
+  local cfg_file="$cfg_dir/config"
+  run bash -c "printf '\n\n\n\n\n\n' | { source '$SCRIPT_DIR/install.sh'; CONFIG_DIR='$cfg_dir'; CONFIG_FILE='$cfg_file'; run_wizard; }"
   [ "$status" -eq 0 ]
-  [ -f "$CONFIG_FILE" ]
-  grep -q "INSTALL_DIR=$HOME/.local/share/antigravity-ide" "$CONFIG_FILE"
-  grep -q "TARBALL_PATTERN=Antigravity-ide-{version}.tar.gz" "$CONFIG_FILE"
+  [ -f "$cfg_file" ]
+  [ "$(wc -l < "$cfg_file")" -eq 6 ]
+  grep -qx "RELEASES_DIR=$HOME/Downloads/Apps/Antigravity" "$cfg_file"
+  grep -qx "INSTALL_DIR=$HOME/.local/share/antigravity-ide" "$cfg_file"
+  grep -qx "BIN_LINK=$HOME/.local/bin/antigravity-ide" "$cfg_file"
+  grep -qx "TARBALL_PATTERN=Antigravity-ide-{version}.tar.gz" "$cfg_file"
+  grep -qx "DESKTOP_ON_DESKTOP=true" "$cfg_file"
+  grep -qx "DESKTOP_IN_MENU=true" "$cfg_file"
+}
+
+@test "load_config lê valor com espaço corretamente" {
+  local cfg_dir="$TESTROOT/cfgspace"
+  local cfg_file="$cfg_dir/config"
+  mkdir -p "$cfg_dir"
+  printf 'RELEASES_DIR=/tmp/dir com espaco\n' > "$cfg_file"
+  CONFIG_DIR="$cfg_dir"
+  CONFIG_FILE="$cfg_file"
+  load_config
+  [ "$RELEASES_DIR" = "/tmp/dir com espaco" ]
+}
+
+@test "detect_extracted_root: subpasta única com dotfile retorna dir raiz" {
+  d="$TESTROOT/zdot"; mkdir -p "$d/Antigravity"
+  : > "$d/.hidden"
+  run detect_extracted_root "$d"
+  [ "$output" = "$d" ]
+}
+
+@test "list_versions: RELEASES_DIR vazio retorna saída vazia e exit 0" {
+  run list_versions
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "render_desktop inclui Exec --new-window no Action" {
+  run render_desktop "/home/u/.local/bin/antigravity-ide" "antigravity-ide"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Exec=/home/u/.local/bin/antigravity-ide --new-window %F"* ]]
 }
 
 @test "--help imprime uso e sai 0" {

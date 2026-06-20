@@ -98,14 +98,18 @@ die()  { printf 'ERRO: %s\n' "$*" >&2; exit 1; }
 # Carrega CONFIG_FILE (ou defaults) exportando as variáveis.
 load_config() {
   if [ -f "$CONFIG_FILE" ]; then
-    # shellcheck disable=SC1090
-    source "$CONFIG_FILE"
+    local key val
+    while IFS='=' read -r key val; do
+      [ -n "$key" ] || continue
+      case "$key" in \#*) continue ;; esac
+      printf -v "$key" '%s' "$val"
+    done < "$CONFIG_FILE"
   fi
   # aplica defaults para chaves ausentes
-  local key val
-  while IFS='=' read -r key val; do
-    [ -n "$key" ] || continue
-    [ -n "${!key:-}" ] || printf -v "$key" '%s' "$val"
+  local dkey dval
+  while IFS='=' read -r dkey dval; do
+    [ -n "$dkey" ] || continue
+    [ -n "${!dkey:-}" ] || printf -v "$dkey" '%s' "$dval"
   done < <(default_config)
 }
 
@@ -230,7 +234,7 @@ Uso:
   antigravity-installer --latest     instala a maior versão disponível
   antigravity-installer --list       lista versões disponíveis em RELEASES_DIR
   antigravity-installer --reconfigure  roda o wizard de config
-  antigravity-installer --help       esta ajuda
+  antigravity-installer --help, -h   esta ajuda
   antigravity-installer               (sem args) menu de seleção de versão
 
 Config: $CONFIG_FILE
@@ -243,13 +247,13 @@ run_wizard() {
   log "Wizard de configuração (Enter aceita o default):"
   local key val cur ans
   : > "$CONFIG_FILE.tmp"
-  while IFS='=' read -r key val; do
+  while IFS='=' read -r key val <&3; do
     [ -n "$key" ] || continue
     cur="${!key:-$val}"
     read -r -p "  $key [$cur]: " ans || ans=""
     [ -n "$ans" ] || ans="$cur"
     printf '%s=%s\n' "$key" "$ans" >> "$CONFIG_FILE.tmp"
-  done < <(default_config)
+  done 3< <(default_config)
   mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
   log "Config salvo em $CONFIG_FILE"
 }
@@ -278,7 +282,7 @@ main() {
   load_config
   case "$arg" in
     --list) list_versions; exit 0 ;;
-    --latest) do_install "$(latest_version || die 'nenhuma versão disponível')" ;;
+    --latest) local v; v="$(latest_version)" || die "nenhuma versão disponível"; do_install "$v" ;;
     "") do_install "$(choose_version_menu)" ;;
     -*) die "flag desconhecida: $arg (use --help)" ;;
     *) do_install "$arg" ;;
