@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # test/smoke.sh — instala num HOME-sandbox fake; sudo e caches são mockados via PATH.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,7 +32,7 @@ rm -rf "$REL/stage"
 
 # Config pré-criado (pula o wizard).
 mkdir -p "$HOME/.config/antigravity-installer"
-"$SCRIPT_DIR/install.sh" --reconfigure </dev/null 2>/dev/null || true  # garante config default
+# Sem CONFIG_FILE: load_config aplica os defaults em memória — suficiente para o smoke.
 bash "$SCRIPT_DIR/install.sh" 9.9.9
 
 # Asserções.

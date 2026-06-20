@@ -156,6 +156,7 @@ install_desktop() {
     if [ -d "$desk" ]; then
       printf '%s\n' "$content" > "$desk/antigravity-ide.desktop"
       chmod +x "$desk/antigravity-ide.desktop"
+      rm -f "$desk/antigravity.desktop"         # remove concorrente antigo na Área de trabalho
       gio set "$desk/antigravity-ide.desktop" metadata::trusted true 2>/dev/null || true
       log ".desktop na Área de trabalho: $desk/antigravity-ide.desktop"
     fi
@@ -187,9 +188,9 @@ update_caches() {
 do_install() {
   local version="$1" tarball root
   local tmp
-  tmp="$(mktemp -d)"
   tarball="$(tarball_for_version "$version")"
-  [ -f "$tarball" ] || { rm -rf "$tmp"; die "tarball não encontrado: $tarball"$'\n'"Versões disponíveis:"$'\n'"$(list_versions || echo '  (nenhuma)')"; }
+  [ -f "$tarball" ] || die "tarball não encontrado: $tarball"$'\n'"Versões disponíveis:"$'\n'"$(list_versions || echo '  (nenhuma)')"
+  tmp="$(mktemp -d)"
   log "Extraindo $tarball ..."
   if ! tar -C "$tmp" -xzf "$tarball"; then
     rm -rf "$tmp"
@@ -203,7 +204,7 @@ do_install() {
   # só agora substitui o INSTALL_DIR
   rm -rf "$INSTALL_DIR"
   mkdir -p "$(dirname "$INSTALL_DIR")"
-  mv "$root" "$INSTALL_DIR"
+  mv "$root" "$INSTALL_DIR" || die "falha ao mover para $INSTALL_DIR — instalação pode estar incompleta. Reinstale."
   rm -rf "$tmp"
   log "Instalado em $INSTALL_DIR"
   make_symlink
