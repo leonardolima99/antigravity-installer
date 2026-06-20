@@ -1,0 +1,6 @@
+# Binários de release do Antigravity (grandes; não versionar)
+*.tar.gz
+
+# Temporários
+*.tmp
+*.bak
