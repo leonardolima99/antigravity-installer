@@ -121,10 +121,19 @@ ensure_path_warn() {
   esac
 }
 
-make_symlink() {
+# Cria o launcher em BIN_LINK: um wrapper que abre o app DESANEXADO do terminal.
+# Sem isso, rodar `antigravity-ide` no shell prende o terminal e despeja logs do
+# Electron/Chromium. `setsid -f` joga o processo numa nova sessão (sem terminal
+# de controle) e libera o shell na hora; o I/O vai para /dev/null.
+make_launcher() {
   mkdir -p "$(dirname "$BIN_LINK")"
-  ln -sfn "$INSTALL_DIR/antigravity-ide" "$BIN_LINK"
-  log "Symlink: $BIN_LINK -> $INSTALL_DIR/antigravity-ide"
+  cat > "$BIN_LINK" <<LAUNCHER
+#!/usr/bin/env bash
+# Gerado por antigravity-installer — abre o Antigravity IDE solto do terminal.
+exec setsid -f "$INSTALL_DIR/antigravity-ide" "\$@" </dev/null >/dev/null 2>&1
+LAUNCHER
+  chmod +x "$BIN_LINK"
+  log "Launcher: $BIN_LINK -> $INSTALL_DIR/antigravity-ide (desanexado)"
 }
 
 install_icon() {
@@ -212,7 +221,7 @@ do_install() {
   mv "$root" "$INSTALL_DIR" || die "falha ao mover para $INSTALL_DIR — instalação pode estar incompleta. Reinstale."
   rm -rf "$tmp"
   log "Instalado em $INSTALL_DIR"
-  make_symlink
+  make_launcher
   ensure_path_warn
   install_icon
   install_desktop "$BIN_LINK"

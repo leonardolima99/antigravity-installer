@@ -36,9 +36,10 @@ bash -c "source '$SCRIPT_DIR/install.sh'; load_config; default_config > '$HOME/.
 bash "$SCRIPT_DIR/install.sh" 9.9.9
 
 # Asserções.
-test -L "$HOME/.local/bin/antigravity-ide" || { echo "FAIL: symlink ausente"; exit 1; }
-target="$(readlink "$HOME/.local/bin/antigravity-ide")"
-[ "$target" = "$HOME/.local/share/antigravity-ide/antigravity-ide" ] || { echo "FAIL: symlink errado: $target"; exit 1; }
+launcher="$HOME/.local/bin/antigravity-ide"
+test -x "$launcher" || { echo "FAIL: launcher ausente ou não executável"; exit 1; }
+test ! -L "$launcher" || { echo "FAIL: launcher é symlink (esperado script wrapper)"; exit 1; }
+grep -q "setsid -f \"$HOME/.local/share/antigravity-ide/antigravity-ide\"" "$launcher" || { echo "FAIL: launcher não desanexa via setsid"; exit 1; }
 test -f "$HOME/.local/share/icons/hicolor/512x512/apps/antigravity-ide.png" || { echo "FAIL: ícone ausente"; exit 1; }
 test -f "$HOME/.local/share/applications/antigravity-ide.desktop" || { echo "FAIL: .desktop ausente"; exit 1; }
 grep -q "Exec=$HOME/.local/bin/antigravity-ide %F" "$HOME/.local/share/applications/antigravity-ide.desktop" || { echo "FAIL: Exec errado"; exit 1; }
