@@ -123,8 +123,8 @@ ensure_path_warn() {
 
 make_symlink() {
   mkdir -p "$(dirname "$BIN_LINK")"
-  ln -sfn "$INSTALL_DIR/antigravity" "$BIN_LINK"
-  log "Symlink: $BIN_LINK -> $INSTALL_DIR/antigravity"
+  ln -sfn "$INSTALL_DIR/antigravity-ide" "$BIN_LINK"
+  log "Symlink: $BIN_LINK -> $INSTALL_DIR/antigravity-ide"
 }
 
 install_icon() {
@@ -202,9 +202,9 @@ do_install() {
     die "falha ao extrair (tar corrompido?). INSTALL_DIR intocado."
   fi
   root="$(detect_extracted_root "$tmp")"
-  if [ ! -f "$root/antigravity" ]; then
+  if [ ! -f "$root/antigravity-ide" ]; then
     rm -rf "$tmp"
-    die "binário 'antigravity' não encontrado na raiz extraída ($root)."
+    die "binário 'antigravity-ide' não encontrado na raiz extraída ($root)."
   fi
   # só agora substitui o INSTALL_DIR
   rm -rf "$INSTALL_DIR"
@@ -221,7 +221,7 @@ do_install() {
   log ""
   log "=== Concluído ==="
   log "Versão:    $version"
-  log "App:       $INSTALL_DIR/antigravity"
+  log "App:       $INSTALL_DIR/antigravity-ide"
   log "Comando:   $BIN_LINK"
   log "Sandbox:   $( [ "$(stat -c '%a' "$INSTALL_DIR/chrome-sandbox" 2>/dev/null)" = 4755 ] && echo OK || echo 'PENDENTE (veja avisos)')"
 }

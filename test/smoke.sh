@@ -22,9 +22,9 @@ done
 chmod +x "$SBX/bin/"*
 export PATH="$SBX/bin:$PATH"
 
-# Releases fake: monta um tar com binário antigravity + chrome-sandbox.
+# Releases fake: monta um tar com binário antigravity-ide + chrome-sandbox.
 REL="$HOME/Downloads/Apps/Antigravity"; mkdir -p "$REL/stage/antigravity-ide"
-printf '#!/bin/sh\necho app\n' > "$REL/stage/antigravity-ide/antigravity"
+printf '#!/bin/sh\necho app\n' > "$REL/stage/antigravity-ide/antigravity-ide"
 printf '#!/bin/sh\nexit 0\n'   > "$REL/stage/antigravity-ide/chrome-sandbox"
 chmod +x "$REL/stage/antigravity-ide/"*
 tar -C "$REL/stage" -czf "$REL/Antigravity-ide-9.9.9.tar.gz" antigravity-ide
@@ -38,7 +38,7 @@ bash "$SCRIPT_DIR/install.sh" 9.9.9
 # Asserções.
 test -L "$HOME/.local/bin/antigravity-ide" || { echo "FAIL: symlink ausente"; exit 1; }
 target="$(readlink "$HOME/.local/bin/antigravity-ide")"
-[ "$target" = "$HOME/.local/share/antigravity-ide/antigravity" ] || { echo "FAIL: symlink errado: $target"; exit 1; }
+[ "$target" = "$HOME/.local/share/antigravity-ide/antigravity-ide" ] || { echo "FAIL: symlink errado: $target"; exit 1; }
 test -f "$HOME/.local/share/icons/hicolor/512x512/apps/antigravity-ide.png" || { echo "FAIL: ícone ausente"; exit 1; }
 test -f "$HOME/.local/share/applications/antigravity-ide.desktop" || { echo "FAIL: .desktop ausente"; exit 1; }
 grep -q "Exec=$HOME/.local/bin/antigravity-ide %F" "$HOME/.local/share/applications/antigravity-ide.desktop" || { echo "FAIL: Exec errado"; exit 1; }
