@@ -38,14 +38,15 @@ tarball_for_version() {
 list_versions() {
   local prefix="${TARBALL_PATTERN%%\{version\}*}"
   local suffix="${TARBALL_PATTERN##*\{version\}}"
-  local f base v
+  local f base v restore
+  restore="$(shopt -p nullglob)"   # salva o estado atual de nullglob
   shopt -s nullglob
   for f in "$RELEASES_DIR/${prefix}"*"${suffix}"; do
     base="$(basename "$f")"
     v="${base#"$prefix"}"; v="${v%"$suffix"}"
     [ -n "$v" ] && printf '%s\n' "$v"
   done | sort -V
-  shopt -u nullglob
+  eval "$restore"                  # restaura o estado anterior (não vaza p/ chamadores)
 }
 
 latest_version() {
@@ -247,6 +248,8 @@ run_wizard() {
   log "Wizard de configuração (Enter aceita o default):"
   local key val cur ans
   : > "$CONFIG_FILE.tmp"
+  # limpa o arquivo temporário e aborta se o usuário cancelar (Ctrl+C)
+  trap 'rm -f "$CONFIG_FILE.tmp"; exit 130' INT TERM
   while IFS='=' read -r key val <&3; do
     [ -n "$key" ] || continue
     cur="${!key:-$val}"
@@ -255,6 +258,7 @@ run_wizard() {
     printf '%s=%s\n' "$key" "$ans" >> "$CONFIG_FILE.tmp"
   done 3< <(default_config)
   mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+  trap - INT TERM
   log "Config salvo em $CONFIG_FILE"
 }
 
